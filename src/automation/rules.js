@@ -20,5 +20,15 @@ export async function afterSave(table, r, isNew) {
   if (table === 'deals' && r.status === 'Closed') {
     await moveLead(r.customerId, 'Closed Won')
     await db.properties.update(r.propertyId, { status: r.dealType === 'Rent' ? 'Rented' : 'Sold' })
+    await db.requirements.where('customerId').equals(r.customerId).filter((x) => x.transactionType === r.dealType).modify({ closed: true })
+    const pending = db.followUps.where('customerId').equals(r.customerId).filter((f) => f.status === 'Pending')
+    if (await pending.count() && confirm('Deal closed. Mark this customer’s pending follow-ups as completed?')) await pending.modify({ status: 'Completed' })
+    await cancelVisits(r.propertyId)
   }
+  if (table === 'properties' && ['Sold', 'Rented'].includes(r.status)) await cancelVisits(r.id)
+}
+async function cancelVisits(propertyId) {
+  const open = db.appointments.where('propertyId').equals(propertyId).filter((v) => v.status === 'Scheduled')
+  const n = await open.count()
+  if (n && confirm(`${n} visit(s) are still scheduled for this property. Cancel them?`)) await open.modify({ status: 'Cancelled' })
 }

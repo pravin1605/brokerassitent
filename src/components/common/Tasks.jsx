@@ -20,7 +20,7 @@ async function load() {
   const who = (id) => customers.find((c) => c.id === id)
   const today = new Date().toLocaleDateString('en-CA'), tasks = []
   for (const f of follow) if (f.status === 'Pending' && f.dueAt.slice(0, 10) <= today && who(f.customerId))
-    tasks.push({ key: 'f' + f.id, text: `Follow up ${who(f.customerId).name}: ${f.reason} (${date(f.dueAt, true)})`,
+    tasks.push({ follow: f, key: 'f' + f.id, text: `Follow up ${who(f.customerId).name}: ${f.reason} (${date(f.dueAt, true)})`,
       actions: [['WhatsApp', () => openWhatsApp(who(f.customerId), 'followUp')], ['Done', () => db.followUps.update(f.id, { status: 'Completed' })]] })
   for (const v of visits) if (v.status === 'Scheduled' && v.startsAt.slice(0, 10) <= today && who(v.customerId))
     tasks.push({ key: 'v' + v.id, text: `Site visit: ${who(v.customerId).name}, ${date(v.startsAt, true)}`,
@@ -35,13 +35,13 @@ async function load() {
       ['Interested (follow up in 2 days)', () => outcome(v, 'Interested', 2)], ['Negotiate (tomorrow)', () => outcome(v, 'Negotiate', 1)], ['Not interested', () => outcome(v, 'Not interested')]] })
   for (const r of reqs) {
     const c = who(r.customerId)
-    if (!c || c.status !== 'Active') continue
+    if (!c || c.status !== 'Active' || r.closed) continue
     const sent = new Set(acts.filter((a) => a.customerId === c.id).flatMap((a) => a.propertyIds ?? []))
     const fresh = findMatches(r, props, prefs.rules).filter((m) => !sent.has(m.property.id)).slice(0, 5)
     if (fresh.length) tasks.push({ key: 'm' + r.id, text: `${fresh.length} new match(es) for ${c.name}`,
       actions: [['Send', () => openWhatsApp(c, 'share', fresh.map((m) => describe(m.property)).join(''), fresh.map((m) => m.property.id))]] })
   }
-  for (const c of customers) if (c.status === 'Active' && ['Buyer','Tenant'].includes(c.type) && !follow.some((f) => f.customerId === c.id && f.status === 'Pending'))
+  for (const c of customers) if (c.status === 'Active' && ['Buyer','Tenant'].includes(c.type) && !(reqs.some((r) => r.customerId === c.id) && reqs.every((r) => r.customerId !== c.id || r.closed)) && !follow.some((f) => f.customerId === c.id && f.status === 'Pending'))
     tasks.push({ key: 'c' + c.id, text: `No next follow-up for ${c.name}`, actions: [['Tomorrow 11 AM', () => schedule(c.id, 1)], ['In 3 days', () => schedule(c.id, 3)]] })
   for (const d of deals) {
     const due = expected(d) - pays.filter((p) => p.dealId === d.id).reduce((t, p) => t + p.amount, 0)
@@ -66,6 +66,8 @@ export default function Tasks() {
     const timer = setInterval(check, 5 * 60000)
     return () => clearInterval(timer)
   }, [])
+  const [asked, setAsked] = useState('')
+  const next = async (f, days) => { await db.followUps.update(f.id, { status: 'Completed' }); await schedule(f.customerId, days); setAsked('') }
   if (!d) return null
   return (
     <div className="mt-4 space-y-2">
@@ -73,7 +75,8 @@ export default function Tasks() {
       {waiting > 0 && <p><Link to="/submissions" className="underline">{waiting} customer form(s) waiting for approval</Link></p>}
       {d.stale ? <p><Link to="/settings" className="underline">Backup is over a week old. Back up now.</Link></p> : null}
       {d.tasks.slice(0, 20).map((t) => <article key={t.key} className="bg-white p-3"><p>{t.text}</p>
-        <div className="flex flex-wrap gap-5 text-brand">{t.actions.map(([label, run]) => <button key={label} onClick={run}>{label}</button>)}</div></article>)}
+        <div className="actions text-brand">{t.actions.map(([label, run]) => <button key={label} onClick={() => { run(); if (t.follow && label === 'WhatsApp') setAsked(t.key) }}>{label}</button>)}</div>
+        {asked === t.key && <div className="actions"><span>Sent? Next follow-up:</span>{[1, 3, 7].map((n) => <button key={n} onClick={() => next(t.follow, n)}>{n} day{n > 1 ? 's' : ''}</button>)}<button onClick={() => setAsked('')}>Not now</button></div>}</article>)}
     </div>
   )
 }

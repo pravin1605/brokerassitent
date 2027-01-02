@@ -31,7 +31,7 @@ export async function saveRecord(table, data, reason = '') {
   })
   await afterSave(table, data, isNew)
   if (table === 'properties') {
-    const ids = (await db.requirements.toArray()).filter((r) => !matchProperty(r, data, prefs.rules).mustFail.length).map((r) => r.customerId)
+    const ids = (await db.requirements.toArray()).filter((r) => !r.closed && !matchProperty(r, data, prefs.rules).mustFail.length).map((r) => r.customerId)
     const found = (await db.customers.bulkGet([...new Set(ids)])).filter(Boolean)
     if (found.length) alert(`Matches: ${found.map((c) => c.name).join(', ')}. Open Matches to share it.`)
   }

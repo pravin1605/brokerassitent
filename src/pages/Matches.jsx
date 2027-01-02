@@ -20,7 +20,7 @@ export default function Matches() {
       {!d.reqs.length && <p>Add a customer requirement first.</p>}
       {d.reqs.map((r) => {
         const c = d.customers.find((x) => x.id === r.customerId)
-        if (!c) return null
+        if (!c || r.closed) return null
         const matches = findMatches(r, d.props, prefs.rules)
         const chosen = matches.filter((m) => picked[r.id]?.includes(m.property.id))
         const toggle = (id) => setPicked((old) => {

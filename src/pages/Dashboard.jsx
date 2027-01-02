@@ -1,34 +1,31 @@
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { UserPlus, Building2, MessageSquarePlus, ClipboardPaste, Inbox, Sparkles, MapPin, Images, Users, ClipboardList, Handshake, Wallet, Receipt, BarChart3, FileText } from 'lucide-react'
 import { db } from '../database/db.js'
 import Tasks from '../components/common/Tasks.jsx'
-import StatCard from '../components/common/StatCard.jsx'
 import { getDashboardStats } from '../services/dashboardService.js'
 
-export default function Dashboard() {
-  const recent = useLiveQuery(() => db.activities.reverse().limit(5).toArray(), []) ?? []
-  // Re-runs by itself when the tables it reads change.
-  const result = useLiveQuery(() => getDashboardStats().then(
-    (stats) => ({ stats }), () => ({ failed: true })), [])
+const quick = [['/customers?add=1', 'Customer', UserPlus], ['/properties?add=1', 'Property', Building2], ['/leads?add=1', 'Enquiry', MessageSquarePlus], ['/quick-add', 'Paste msg', ClipboardPaste]]
+const groups = {
+  Daily: [['/pending', 'Form inbox', Inbox], ['/matches', 'Matches', Sparkles], ['/visits', 'Visits', MapPin], ['/showcase', 'Showcase', Images], ['/leads', 'Leads', Users], ['/requirements', 'Needs', ClipboardList]],
+  Money: [['/deals', 'Deals', Handshake], ['/payments', 'Payments', Wallet], ['/expenses', 'Expenses', Receipt], ['/reports', 'Reports', BarChart3], ['/documents', 'Documents', FileText]],
+}
+const Tiles = ({ items, cols }) => <div className={`grid gap-2 ${cols}`}>{items.map(([to, label, Icon]) => <Link key={to} to={to} className="tile"><Icon size={24} aria-hidden />{label}</Link>)}</div>
 
-  if (!result) return <p>Loading…</p>
-  if (result.failed) return <p role="alert">Could not open the database. Reload the page.</p>
+export default function Dashboard() {
+  const d = useLiveQuery(async () => ({ stats: await getDashboardStats(), name: (await db.settings.get('Broker name'))?.value, recent: await db.activities.reverse().limit(5).toArray() }), [])
+  if (!d) return <p>Loading…</p>
+  const key = ['Follow-ups today', 'Overdue', 'Customers', 'Properties']
+  const stat = (s) => <div key={s.label} className="card bg-white p-3"><b className="text-xl">{s.value}</b><p className="text-xs opacity-70">{s.label}</p></div>
   return (
-    <section>
-      <h1 className="text-2xl font-bold">Today’s overview</h1>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {[['customers', 'customer'], ['properties', 'property'], ['leads', 'enquiry']].map(([u, l]) => <Link key={u} to={`/${u}?add=1`} className="rounded bg-brand px-4 py-3 text-white">Add {l}</Link>)}
-      </div>
-      <Link to="/quick-add" className="mt-2 block underline">Quick add from a WhatsApp message</Link>
-      <Link to="/pending" className="mt-2 block underline">Pending submissions and form links</Link>
+    <section className="space-y-4">
+      <header className="hero"><p className="text-sm opacity-80">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1 className="text-2xl font-bold">Hello{d.name ? `, ${d.name}` : ''} 👋</h1></header>
+      <Tiles items={quick} cols="grid-cols-4" />
       <Tasks />
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        {result.stats.map((s) => <StatCard key={s.label} {...s} />)}
-      </div>
-      <div className="mt-4 flex flex-wrap gap-5 text-brand underline">
-        <Link to="/deals">Deals</Link><Link to="/payments">Payments</Link><Link to="/expenses">Expenses</Link><Link to="/reports">Reports</Link><Link to="/documents">Documents</Link><Link to="/settings">Settings</Link><Link to="/showcase">Showcase</Link><Link to="/matches">Matches</Link><Link to="/visits">Site visits</Link><Link to="/templates">Templates</Link><Link to="/requirements">Requirements</Link><Link to="/leads">Leads</Link><Link to="/submissions">Form submissions</Link>
-      </div>
-      {recent.length > 0 && <div className="mt-4"><h2 className="font-bold">Recent activity</h2>{recent.map((a) => <p key={a.id} className="truncate text-sm">{a.text}</p>)}</div>}
+      <div className="grid grid-cols-2 gap-2">{d.stats.filter((s) => key.includes(s.label)).map(stat)}</div>
+      {Object.entries(groups).map(([title, items]) => <div key={title}><h2 className="mb-2 font-bold">{title}</h2><Tiles items={items} cols="grid-cols-3" /></div>)}
+      <details><summary className="font-bold">More numbers</summary><div className="mt-2 grid grid-cols-2 gap-2">{d.stats.filter((s) => !key.includes(s.label)).map(stat)}</div></details>
+      {d.recent.length > 0 && <div><h2 className="font-bold">Recent activity</h2>{d.recent.map((a) => <p key={a.id} className="truncate text-sm">{a.text}</p>)}</div>}
     </section>
   )
 }

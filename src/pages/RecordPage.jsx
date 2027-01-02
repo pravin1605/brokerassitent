@@ -1,3 +1,4 @@
+import { Phone, MessageCircle, Mail, FileText, User, Pencil, Trash2, Handshake, Plus } from 'lucide-react'
 import PropertyCard from '../components/cards/PropertyCard.jsx'
 import { date } from '../utils/format.js'
 import { useEffect, useState } from 'react'
@@ -78,7 +79,7 @@ export default function RecordPage({ table }) {
   return (
     <section className="space-y-3">
       <h1 className="text-2xl font-bold">{title}</h1>
-      <button onClick={() => setEditing({})} className="rounded bg-brand px-5 py-3 text-white">Add</button>
+      <button onClick={() => setEditing({})} className="rounded bg-brand px-5 py-3 text-white"><Plus size={18} className="inline" /> Add</button>
       <input aria-label="Search" placeholder="Search name, location, BHK, status…" value={search} onChange={(e) => setSearch(e.target.value)} className={box} />
       {table === 'properties' && <div className="grid grid-cols-2 gap-2">
         {[['max', 'Max price'], ['bhk', 'BHK'], ['area', 'Min carpet']].map(([k, l]) => <input key={k} type="number" aria-label={l} placeholder={l} className={box} onChange={(e) => setFilter({ ...filter, [k]: e.target.value })} />)}
@@ -95,15 +96,15 @@ export default function RecordPage({ table }) {
             ? <img src={pictures.find((f) => f.customerId === r.id).data} alt={r.name} className="mb-2 size-16 rounded-full object-cover" />
             : <div className="mb-2 grid size-16 place-items-center rounded-full bg-brand/20 text-2xl font-bold">{r.name?.[0]}</div>)}
           {table === 'followUps' && r.status === 'Pending' && r.dueAt < now && <strong className="text-red-700">Overdue</strong>}
-          {fields.map((f) => show(r, f) ? <p key={f[0]} className="text-sm"><span className="text-ink/60">{f[1]}: </span>{f[2] === 'datetime-local' ? new Date(r[f[0]]).toLocaleString('en-IN') : show(r, f)}</p> : null)}
-          <div className="mt-2 flex flex-wrap gap-5 text-brand">
-            {table === 'customers' && <><a href={`tel:${r.mobile}`}>Call</a><a href={`https://wa.me/91${r.mobile}`} target="_blank" rel="noreferrer">WhatsApp</a><a href={`sms:${r.mobile}`}>Message</a><Link to={`/customers/${r.id}/documents`}>Documents</Link></>}
-            {table === 'leads' && r.status !== 'Closed Lost' && <Link to={`/deals?add=1&customerId=${r.customerId}`}>Convert to deal</Link>}
-            <button onClick={() => setEditing(r)}>Edit</button>
-            {['followUps', 'appointments'].includes(table) && <button onClick={() => message(r)}>WhatsApp</button>}
-            {table === 'customers' && <Link to={`/customers/${r.id}`}>Profile</Link>}
+          {((line) => <>{line(fields.slice(0, 3))}{fields.length > 3 && <details className="text-sm"><summary className="text-brand">More details</summary>{line(fields.slice(3))}</details>}</>)((list) => list.map((f) => show(r, f) ? <p key={f[0]} className="text-sm"><span className="text-ink/60">{f[1]}: </span>{f[2] === 'datetime-local' ? new Date(r[f[0]]).toLocaleString('en-IN') : show(r, f)}</p> : null))}
+          <div className="actions text-brand">
+            {table === 'customers' && <><a href={`tel:${r.mobile}`}><Phone size={15} />Call</a><a href={`https://wa.me/91${r.mobile}`} target="_blank" rel="noreferrer"><MessageCircle size={15} />WhatsApp</a><a href={`sms:${r.mobile}`}><Mail size={15} />Message</a><Link to={`/customers/${r.id}/documents`}><FileText size={15} />Documents</Link></>}
+            {table === 'leads' && r.status !== 'Closed Lost' && <Link to={`/deals?add=1&customerId=${r.customerId}`}><Handshake size={15} />Convert to deal</Link>}
+            <button onClick={() => setEditing(r)}><Pencil size={15} />Edit</button>
+            {['followUps', 'appointments'].includes(table) && <button onClick={() => message(r)}><MessageCircle size={15} />WhatsApp</button>}
+            {table === 'customers' && <Link to={`/customers/${r.id}`}><User size={15} />Profile</Link>}
             <button onClick={() => removeRecord(table, r.id)}
-              hidden={table === 'deals' || ['Sold', 'Rented'].includes(r.status)}>Delete</button>
+              hidden={table === 'deals' || ['Sold', 'Rented'].includes(r.status)}><Trash2 size={15} />Delete</button>
           </div>
         </article>
       ))}

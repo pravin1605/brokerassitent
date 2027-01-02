@@ -39,7 +39,7 @@ export async function approve(item) {
     if (owner) await db.properties.put({ ...property, ownerId: customer.id })
     else {
       if (previous) await db.requirementHistory.add({ requirementId: previous.id, customerId: customer.id, old: previous, reason: 'Google Form', changedAt: now() })
-      await db.requirements.put({ ...previous, ...rest, transactionType: 'Rent', customerId: customer.id })
+      await db.requirements.put({ ...previous, ...rest, transactionType: 'Rent', closed: false, customerId: customer.id })
     }
     await db.activities.add({ customerId: customer.id, text: `${item.type} form approved${photoLinks ? '. Photos: ' + photoLinks : ''}` })
     await db.imports.update(item.key, { status: 'Approved' })
